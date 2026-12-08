@@ -1,5 +1,5 @@
 /*
- * ESP32-C5 Super Mini -> OpenWrt espapi
+ * ESP32 Super Mini -> OpenWrt espapi
  *
  * Network and speaker are decoupled:
  *   - configTask: WiFi + NTP + HTTPS GET /api/v1/config (can block/reconnect)
@@ -31,7 +31,7 @@
 // Current hardware: 220k / 220k, i.e. 2.1 V at 4.2 V (1S Li-ion).
 // WARNING: this divider is only safe up to ~6 V; do not connect 12 V.
 // For other batteries set R1/R2 in secrets.h.
-// ADC1 pins on ESP32-C5: GPIO1..GPIO6. GPIO4 is used by the speaker.
+// ADC1 pins on ESP32: GPIO1..GPIO6. GPIO4 is used by the speaker.
 #ifndef BATTERY_ADC_PIN
 #define BATTERY_ADC_PIN 1
 #endif
@@ -460,7 +460,7 @@ static void config_task(void*)
 
     wifi_scan_log();
 
-    // «YOUR_WIFI_SSID» найдена на 2.4 ГГц; фиксируем диапазон, чтобы C5 не тратил
+    // «YOUR_WIFI_SSID» найдена на 2.4 ГГц; фиксируем диапазон, чтобы ESP32 не тратил
     // время на 5 ГГц и не терял слабый 2.4-сигнал.
     WiFi.setBandMode(WIFI_BAND_MODE_2G_ONLY);
     WiFi.begin(WIFI_SSID, WIFI_PASS);
@@ -769,7 +769,7 @@ void setup()
 
     Serial.begin(115200);
     delay(1200);
-    Serial.println("\nESP32-C5 espapi client");
+    Serial.println("\nESP32 espapi client");
 
     bool ledc_ok = ledcAttach(SPEAKER_PIN, 2000, 10);
     ledcWrite(SPEAKER_PIN, 0);

@@ -26,7 +26,7 @@ fi
 if [ ! -s "$DATA/config.json" ]; then
 	cat > "$DATA/config.json" <<'EOF'
 {
-  "device": "esp32-c5",
+  "device": "esp32",
   "version": 2,
   "speaker": {
     "enabled": true,

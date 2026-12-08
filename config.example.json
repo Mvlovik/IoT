@@ -1,5 +1,5 @@
 {
-  "device": "esp32-c5",
+  "device": "esp32",
   "version": 3,
   "tz_offset_min": 180,
   "speaker": {

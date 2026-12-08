@@ -49,7 +49,7 @@ export default function Esp32Page({ canReadConfig, canWriteConfig, canLog }: Pro
       <div className="section-head">
         <div>
           <h2>ESP32</h2>
-          <p className="muted">Конфигурация и журнал обращений ESP32-C5</p>
+          <p className="muted">Конфигурация и журнал обращений ESP32</p>
         </div>
       </div>
 

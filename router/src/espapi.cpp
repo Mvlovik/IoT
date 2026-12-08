@@ -85,7 +85,7 @@ constexpr const char* kWwwRoot     = "/etc/espapi/www";
 constexpr const char* kCertPath    = "/etc/espapi/tls/cert.pem";
 constexpr const char* kKeyPath     = "/etc/espapi/tls/key.pem";
 // отдельный порт с сертификатом Let's Encrypt (для браузеров по домену);
-// 8443 остаётся с локальным CA — его использует ESP32-C5
+// 8443 остаётся с локальным CA — его использует ESP32
 constexpr int         kLePort      = 8444;
 constexpr const char* kLeCertPath  = "/etc/espapi/tls/le-cert.pem";
 constexpr const char* kLeKeyPath   = "/etc/espapi/tls/le-key.pem";
@@ -2185,7 +2185,7 @@ void usage_state_json(std::string& out) {
 }
 
 // ---------------------------------------------------------------------------
-// Телеметрия ESP32-C5: последнее напряжение батареи (делитель на C5).
+// Телеметрия ESP32: последнее напряжение батареи (делитель на ESP32).
 // ---------------------------------------------------------------------------
 struct BatteryState {
     std::string name;

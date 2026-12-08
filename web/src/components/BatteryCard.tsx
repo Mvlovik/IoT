@@ -24,7 +24,7 @@ export default function BatteryCard({ data, error }: Props) {
   return (
     <div className="card battery-card">
       <div className="card-head">
-        <span>ESP32-C5 · батарея</span>
+        <span>ESP32 · батарея</span>
         <span className={`pill ${state}`}>{label}</span>
       </div>
 
@@ -48,13 +48,13 @@ export default function BatteryCard({ data, error }: Props) {
             {data!.name ? <span>ключ {data!.name}</span> : null}
           </div>
           <p className="muted small">
-            Напряжение измеряется через делитель на ESP32-C5. Процент — оценка
+            Напряжение измеряется через делитель на ESP32. Процент — оценка
             по заданным порогам.
           </p>
         </>
       ) : (
         <p className="muted small">
-          ESP32-C5 ещё не присылал данные о батарее. После прошивки и подключения
+          ESP32 ещё не присылал данные о батарее. После прошивки и подключения
           делителя значение появится здесь.
         </p>
       )}
