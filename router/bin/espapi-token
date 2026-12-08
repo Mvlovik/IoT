@@ -1,0 +1,247 @@
+#!/bin/sh
+# espapi-token - manage API tokens and their permissions
+#
+# usage:
+#   espapi-token list
+#   espapi-token add <name> [ro|rw] [--persistent|--once] [--ttl=3600] [--bind] [perms]
+#   espapi-token perms <name> <p1,p2,...>
+#   espapi-token role <name> <ro|rw>
+#   espapi-token show <name>
+#   espapi-token del <name>
+#
+# permissions: config_read,config_write,light,devices,water,water_control,relays,settings,telemetry
+# default: rw -> all; ro -> config_read
+set -e
+
+DIR=/etc/espapi/data
+FILE="$DIR/tokens"
+LOCK="$DIR/.tokens.lock"
+
+mkdir -p "$DIR"
+[ -f "$FILE" ] || : > "$FILE"
+chown nobody:nogroup "$FILE" 2>/dev/null || true
+chmod 600 "$FILE"
+
+ALL="config_read,config_write,light,devices,water,water_control,relays,settings,telemetry"
+
+default_perms() {
+    case "$1" in
+        admin) echo "admin" ;;
+        rw) echo "$ALL" ;;
+        *) echo "config_read" ;;
+    esac
+}
+
+normalize_perms() {
+    p="$1"
+    case ",$p," in
+        *,config_write,*)
+            case ",$p," in
+                *,config_read,*) ;;
+                *) p="config_read,$p" ;;
+            esac ;;
+    esac
+    case ",$p," in
+        *,water_control,*)
+            case ",$p," in
+                *,water,*) ;;
+                *) p="water,$p" ;;
+            esac ;;
+    esac
+    echo "$p"
+}
+
+valid_perms() {
+    [ -n "$1" ] || return 1
+    case "$1" in
+        *[!a-z_,]*) return 1 ;;
+        ,*|*,|*,,*) return 1 ;;
+    esac
+    for p in $(printf '%s' "$1" | tr ',' ' '); do
+        case "$p" in
+            tokens|admin) return 1 ;;
+        esac
+    done
+    return 0
+}
+
+gen() {
+    hexdump -n 32 -e '32/1 "%02x"' /dev/urandom
+}
+
+list_tokens() {
+    now=$(date +%s)
+    echo "NAME                 ROLE  TYPE        UNTIL       PERMS"
+    awk -F: -v now="$now" '$1 !~ /^#/ && NF >= 3 {
+        type = ($4 == "once" || $4 == "1") ? "one-time" : "persistent";
+        perms = (NF >= 5) ? $5 : (($2 == "rw") ? "config_read,config_write,light,devices,water,water_control,relays,settings,telemetry" : (($2 == "admin") ? "admin" : "config_read"));
+        until = "never";
+        if (NF >= 6 && $6 != "" && $6 > 0) {
+            left = $6 - now;
+            if (left <= 0) until = "EXPIRED";
+            else if (left < 3600) until = int(left / 60) "m";
+            else if (left < 86400) until = int(left / 3600) "h";
+            else until = int(left / 86400) "d";
+        }
+        if (NF >= 8 && $8 == "1") type = type ",bind";
+        if (NF >= 9 && $9 == "1") type = type ",blocked";
+        printf "%-20s %-5s %-11s %-11s %s\n", $1, $2, type, until, perms;
+    }' "$FILE"
+}
+
+add_token() {
+    name="$1"
+    shift
+    role="rw"
+    mode="--persistent"
+    perms=""
+    ttl=0
+    bind=0
+    for arg in "$@"; do
+        case "$arg" in
+            ro|rw|admin) role="$arg" ;;
+            --once|once|--persistent|persistent|--long) mode="$arg" ;;
+            --bind) bind=1 ;;
+            --ttl=*) ttl="${arg#--ttl=}" ;;
+            *) perms="$arg" ;;
+        esac
+    done
+    case "$mode" in
+        --once|once) mode="--once" ;;
+        *) mode="--persistent" ;;
+    esac
+
+    case "$name" in
+        ''|*[!A-Za-z0-9_.-]*) echo "error: bad name (A-Za-z0-9_.- only)" >&2; exit 2 ;;
+    esac
+    case "$role" in ro|rw|admin) ;; *) echo "error: role must be ro, rw or admin" >&2; exit 2 ;; esac
+    case "$mode" in
+        --once|once) once=1 ;;
+        --persistent|persistent|--long) once=0 ;;
+        *) echo "error: mode must be --once or --persistent" >&2; exit 2 ;;
+    esac
+    if [ "$role" = "admin" ]; then
+        perms="admin"
+    else
+        [ -n "$perms" ] || perms=$(default_perms "$role")
+        valid_perms "$perms" || { echo "error: bad perms (a-z and _ only, comma separated)" >&2; exit 2; }
+        perms=$(normalize_perms "$perms")
+
+        case ",$perms," in
+            *,config_write,*|*,light,*|*,water_control,*) role="rw" ;;
+            *) role="ro" ;;
+        esac
+    fi
+
+    if awk -F: -v n="$name" '$1==n{f=1} END{exit !f}' "$FILE"; then
+        echo "error: token '$name' already exists" >&2
+        exit 2
+    fi
+
+    expires=0
+    case "$ttl" in
+        ''|*[!0-9]*) ;;
+        *) [ "$ttl" -gt 0 ] && expires=$(( $(date +%s) + ttl )) ;;
+    esac
+
+    tok=$(gen)
+    (
+        flock 9
+        printf '%s:%s:%s:%s:%s:%s:%s:%s\n' "$name" "$role" "$tok" "$once" "$perms" \
+            "$expires" "" "$bind" >> "$FILE"
+        chown nobody:nogroup "$FILE" 2>/dev/null || true
+        chmod 600 "$FILE"
+    ) 9>"$LOCK"
+    echo "$tok"
+}
+
+show_token() {
+    name="$1"
+    awk -F: -v n="$name" '$1==n{print $3; f=1} END{exit !f}' "$FILE" || {
+        echo "error: token '$name' not found" >&2
+        exit 2
+    }
+}
+
+del_token() {
+    name="$1"
+    (
+        flock 9
+        grep -v "^$name:" "$FILE" > "$FILE.tmp" || true
+        mv "$FILE.tmp" "$FILE"
+        chown nobody:nogroup "$FILE" 2>/dev/null || true
+        chmod 600 "$FILE"
+    ) 9>"$LOCK"
+    echo "deleted: $name"
+}
+
+set_perms() {
+    name="$1"
+    cur_role=$(awk -F: -v n="$name" '$1==n{print $2; exit}' "$FILE")
+    [ "$cur_role" = "admin" ] && { echo "error: administrator has all permissions" >&2; exit 2; }
+    valid_perms "$2" || { echo "error: bad perms (a-z and _ only, comma separated)" >&2; exit 2; }
+    perms=$(normalize_perms "$2")
+    case ",$perms," in
+        *,config_write,*|*,light,*|*,water_control,*) role="rw" ;;
+        *) role="ro" ;;
+    esac
+    (
+        flock 9
+        awk -F: -v OFS=: -v n="$name" -v r="$role" -v p="$perms" '
+            $1==n { $2=r; $4=($4=="once"||$4=="1")?"1":"0"; $5=p; found=1 }
+            { print }
+            END { if (!found) exit 1 }
+        ' "$FILE" > "$FILE.tmp" || { rm -f "$FILE.tmp"; echo "error: token '$name' not found" >&2; exit 2; }
+        mv "$FILE.tmp" "$FILE"
+        chown nobody:nogroup "$FILE" 2>/dev/null || true
+        chmod 600 "$FILE"
+    ) 9>"$LOCK"
+    echo "perms: $name -> $perms"
+}
+
+set_role() {
+    name="$1"
+    role="$2"
+    case "$role" in ro|rw|admin) ;; *) echo "error: role must be ro, rw or admin" >&2; exit 2 ;; esac
+    perms=$(default_perms "$role")
+    (
+        flock 9
+        awk -F: -v OFS=: -v n="$name" -v r="$role" -v p="$perms" '
+            $1==n { $2=r; $5=p; found=1 }
+            { print }
+            END { if (!found) exit 1 }
+        ' "$FILE" > "$FILE.tmp" || { rm -f "$FILE.tmp"; echo "error: token '$name' not found" >&2; exit 2; }
+        mv "$FILE.tmp" "$FILE"
+        chown nobody:nogroup "$FILE" 2>/dev/null || true
+        chmod 600 "$FILE"
+    ) 9>"$LOCK"
+    echo "role: $name -> $role"
+}
+
+cmd="${1:-list}"
+case "$cmd" in
+    list) list_tokens ;;
+    add)
+        shift
+        [ $# -ge 1 ] || { echo "usage: espapi-token add <name> [ro|rw] [--persistent|--once] [perms]" >&2; exit 2; }
+        add_token "$@" ;;
+    perms)
+        shift
+        [ $# -ge 2 ] || { echo "usage: espapi-token perms <name> <p1,p2>" >&2; exit 2; }
+        set_perms "$1" "$2" ;;
+    role)
+        shift
+        [ $# -ge 2 ] || { echo "usage: espapi-token role <name> <ro|rw>" >&2; exit 2; }
+        set_role "$1" "$2" ;;
+    show)
+        shift
+        [ $# -ge 1 ] || { echo "usage: espapi-token show <name>" >&2; exit 2; }
+        show_token "$1" ;;
+    del)
+        shift
+        [ $# -ge 1 ] || { echo "usage: espapi-token del <name>" >&2; exit 2; }
+        del_token "$1" ;;
+    *)
+        echo "usage: espapi-token list|add|perms|role|show|del ..." >&2
+        exit 2 ;;
+esac

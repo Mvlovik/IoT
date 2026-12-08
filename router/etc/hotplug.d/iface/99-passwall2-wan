@@ -1,0 +1,34 @@
+#!/bin/sh
+# Passwall2 starts on a fixed delay and can come up before PPPoE has an
+# address. In that case its psw2_wan set stays empty and inbound connections
+# to the WAN address are redirected to the local proxy (xray :2001) instead of
+# reaching the fw4 DNAT rules. Once both passwall2 and WAN are ready, make
+# sure the WAN address is present in psw2_wan.
+
+[ "$ACTION" = "ifup" ] || [ "$ACTION" = "ifupdate" ] || exit 0
+[ -n "$DEVICE" ] || exit 0
+case "$INTERFACE" in
+	wan|wan_6) ;;
+	*) exit 0 ;;
+esac
+[ -f /usr/share/passwall2/utils.sh ] || exit 0
+
+(
+	. /usr/share/passwall2/utils.sh
+	i=0
+	while [ "$i" -lt 90 ]; do
+		if [ -f /var/lock/passwall2_ready.lock ] && \
+		   nft list set inet passwall2 psw2_wan >/dev/null 2>&1; then
+			break
+		fi
+		sleep 2
+		i=$((i + 1))
+	done
+	ips=$(get_wan_ips ip4)
+	[ -n "$ips" ] || exit 0
+	for ip in $ips; do
+		nft add element inet passwall2 psw2_wan { "$ip" } 2>/dev/null
+	done
+) >/dev/null 2>&1 &
+
+exit 0

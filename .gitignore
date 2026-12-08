@@ -1,0 +1,25 @@
+# secrets — never commit
+esp32-config-client/include/secrets.h
+tokens.local.txt
+*.local.*
+espapi-ca.pem
+
+# build artifacts
+build/
+.pio/
+*.bin
+*.elf
+*.map
+web/node_modules/
+web/dist/
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# extra secret patterns
+config.json
+.env
+*.pem
+*.key
+*.crt

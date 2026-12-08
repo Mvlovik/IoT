@@ -1,0 +1,11 @@
+config acme
+	option account_email 'admin@example.com'
+	option debug 1
+
+config cert 'iot'
+	option enabled 1
+	option staging 0
+	option key_type 'ec256'
+	option validation_method 'standalone'
+	option listen_port '8088'
+	list domains 'iot.example.com'

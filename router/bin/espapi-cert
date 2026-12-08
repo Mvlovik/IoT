@@ -1,0 +1,119 @@
+#!/bin/sh
+# espapi-cert - (re)issue the TLS server certificate from the local CA.
+#
+# usage:
+#   espapi-cert info
+#   espapi-cert set "espapi.lan,my.ddns.net,192.168.10.1,2a00:..."
+#   espapi-cert set --days 365 "host1,1.2.3.4"
+#
+# The CA (ca.pem) is stable: pin it once on the ESP32, then server certs can be
+# reissued for new IPs / DDNS names without touching the device.
+set -e
+
+TLS=/etc/espapi/tls
+WWW=/etc/espapi/www
+OPENSSL=/usr/bin/openssl
+
+[ -x "$OPENSSL" ] || { echo "error: openssl-util is not installed (apk add openssl-util)" >&2; exit 2; }
+mkdir -p "$TLS" "$WWW"
+umask 077
+
+init_ca() {
+    [ -s "$TLS/ca.pem" ] && [ -s "$TLS/ca.key" ] && return 0
+    echo "generating local CA..."
+    "$OPENSSL" ecparam -name prime256v1 -genkey -noout -out "$TLS/ca.key"
+    "$OPENSSL" req -x509 -new -key "$TLS/ca.key" -sha256 -days 7300 \
+        -out "$TLS/ca.pem" -subj "/C=RU/O=espapi/CN=espapi local CA" \
+        -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
+        -addext "keyUsage=critical,keyCertSign,cRLSign"
+    chmod 600 "$TLS/ca.key"
+    chmod 644 "$TLS/ca.pem"
+}
+
+issue() {
+    san_list="$1"
+    days="${2:-3650}"
+
+    init_ca
+
+    # validate / normalise SAN entries
+    SAN=""
+    CN=""
+    oldifs="$IFS"
+    IFS=','
+    for raw in $san_list; do
+        h=$(printf '%s' "$raw" | tr -d ' \t\r\n')
+        [ -n "$h" ] || continue
+        case "$h" in
+            *:*)  entry="IP:$h" ;;                     # IPv6
+            *[!0-9.]*) entry="DNS:$h"; [ -n "$CN" ] || CN="$h" ;;  # hostname
+            *) entry="IP:$h" ;;                        # IPv4
+        esac
+        SAN="${SAN:+$SAN,}$entry"
+        if [ -z "$CN" ] && [ "${entry#IP:}" = "$h" ]; then CN="$h"; fi
+    done
+    IFS="$oldifs"
+    [ -n "$SAN" ] || { echo "error: no SAN entries" >&2; exit 2; }
+    [ -n "$CN" ] || CN=espapi
+
+    rm -f "$TLS/key.pem" "$TLS/server.csr" "$TLS/ext.cnf"
+    "$OPENSSL" ecparam -name prime256v1 -genkey -noout -out "$TLS/key.pem"
+
+    cat > "$TLS/ext.cnf" <<EOF
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature
+extendedKeyUsage=serverAuth
+subjectAltName=$SAN
+EOF
+
+    "$OPENSSL" req -new -key "$TLS/key.pem" -out "$TLS/server.csr" -subj "/C=RU/O=espapi/CN=$CN"
+    "$OPENSSL" x509 -req -in "$TLS/server.csr" -CA "$TLS/ca.pem" -CAkey "$TLS/ca.key" \
+        -CAcreateserial -days "$days" -sha256 -out "$TLS/cert.pem" -extfile "$TLS/ext.cnf"
+
+    # uhttpd wants DER
+    "$OPENSSL" x509 -in "$TLS/cert.pem" -outform der -out "$TLS/cert.der"
+    "$OPENSSL" ec -in "$TLS/key.pem" -outform der -out "$TLS/key.der" 2>/dev/null
+
+    chmod 600 "$TLS/ca.key"
+    chmod 644 "$TLS/ca.pem"
+    chown root:nogroup "$TLS/cert.pem" "$TLS/cert.der" "$TLS/key.pem" "$TLS/key.der" 2>/dev/null || true
+    chmod 640 "$TLS/cert.pem" "$TLS/key.pem" "$TLS/cert.der" "$TLS/key.der"
+    chown root:root "$TLS/ca.key" 2>/dev/null || true
+    rm -f "$TLS/server.csr" "$TLS/ext.cnf" "$TLS/cert.srl"
+
+    # public copy for clients (safe: public certificate only)
+    cp "$TLS/ca.pem" "$WWW/espapi-ca.crt"
+    chown root:root "$WWW/espapi-ca.crt" 2>/dev/null || true
+    chmod 644 "$WWW/espapi-ca.crt"
+
+    if [ -x /etc/init.d/espapi ]; then
+        /etc/init.d/espapi restart >/dev/null 2>&1 || true
+    else
+        /etc/init.d/uhttpd restart >/dev/null 2>&1 || true
+    fi
+}
+
+case "${1:-info}" in
+    info)
+        [ -s "$TLS/cert.pem" ] || { echo "no certificate yet"; exit 1; }
+        "$OPENSSL" x509 -in "$TLS/cert.pem" -noout -subject -issuer -dates -ext subjectAltName
+        echo
+        echo -n "server SHA256: "
+        "$OPENSSL" x509 -in "$TLS/cert.pem" -noout -fingerprint -sha256 | cut -d= -f2
+        echo -n "CA     SHA256: "
+        "$OPENSSL" x509 -in "$TLS/ca.pem" -noout -fingerprint -sha256 | cut -d= -f2
+        ;;
+    set)
+        shift
+        days=3650
+        if [ "${1:-}" = "--days" ]; then days="$2"; shift 2; fi
+        [ $# -ge 1 ] || { echo "usage: espapi-cert set \"host1,host2,ip\" [--days N]" >&2; exit 2; }
+        issue "$1" "$days"
+        echo "certificate reissued:"
+        "$OPENSSL" x509 -in "$TLS/cert.pem" -noout -subject -dates -ext subjectAltName
+        ;;
+    *)
+        echo "usage: espapi-cert info | set \"host1,host2,ip\" [--days N]" >&2
+        exit 2
+        ;;
+esac

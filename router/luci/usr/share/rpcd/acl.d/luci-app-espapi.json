@@ -1,0 +1,21 @@
+{
+	"luci-app-espapi": {
+		"description": "IoT control: server, internet access, API keys",
+		"read": {
+			"ubus": {
+				"espapi": [ "status" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"espapi": [
+					"set_server",
+					"set_internet",
+					"token_add",
+					"token_del",
+					"token_perms"
+				]
+			}
+		}
+	}
+}

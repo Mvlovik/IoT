@@ -1,0 +1,33 @@
+#!/bin/sh
+# Root helper: cache associated Wi-Fi stations for espapi (ubus is root-only).
+# Output: /tmp/espapi-wifi  lines "MAC SIGNAL BAND"
+set -e
+
+OUT=/tmp/espapi-wifi
+WORK=$(mktemp -d /tmp/espapi-wifi.XXXXXX) || exit 1
+trap 'rm -rf "$WORK"' EXIT
+TMP=$WORK/out
+: > "$TMP"
+
+for d in phy0-ap0 phy1-ap0; do
+    case "$d" in
+        phy0-ap0) band=2.4 ;;
+        phy1-ap0) band=5 ;;
+        *) band=? ;;
+    esac
+
+    ubus call iwinfo assoclist "{\"device\":\"$d\"}" 2>/dev/null > "$WORK/assoc" || continue
+    [ -s "$WORK/assoc" ] || continue
+
+    jsonfilter -e '@.results[*].mac' < "$WORK/assoc" > "$WORK/macs" || true
+    jsonfilter -e '@.results[*].signal' < "$WORK/assoc" > "$WORK/sigs" || true
+
+    awk 'NR==FNR { m[NR]=$0; next } { if (FNR in m) print m[FNR], $0 }' \
+        "$WORK/macs" "$WORK/sigs" | \
+    while read -r mac sig; do
+        [ -n "$mac" ] && printf '%s %s %s\n' "$mac" "$sig" "$band"
+    done >> "$TMP"
+done
+
+chmod 644 "$TMP"
+mv "$TMP" "$OUT"

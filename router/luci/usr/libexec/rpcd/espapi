@@ -1,0 +1,199 @@
+#!/bin/sh
+# rpcd backend for luci-app-espapi
+# methods: status, set_server, set_internet, token_add, token_del, token_perms
+
+TOKEN_BIN=/etc/espapi/bin/espapi-token
+INIT=/etc/init.d/espapi
+JSONFILTER=/usr/bin/jsonfilter
+UCI=/sbin/uci
+FW_INIT=/etc/init.d/firewall
+
+json_escape() {
+    printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+is_running() {
+    $INIT status >/dev/null 2>&1 && echo true || echo false
+}
+
+is_enabled() {
+    $INIT enabled >/dev/null 2>&1 && echo true || echo false
+}
+
+find_idx() { # type name
+    for sec in $($UCI show firewall 2>/dev/null | sed -n "s/^firewall\.\([^.=]*\)=$1$/\1/p"); do
+        nm=$($UCI -q get "firewall.$sec.name" 2>/dev/null)
+        [ "$nm" = "$2" ] && echo "$sec"
+    done
+}
+
+net_state() {
+    ok=1
+    for spec in "rule espapi-https" "redirect espapi-https" "redirect espapi-web"; do
+        set -- $spec
+        idxs=$(find_idx "$1" "$2")
+        [ -n "$idxs" ] || { ok=0; break; }
+        for idx in $idxs; do
+            v=$($UCI -q get "firewall.$idx.enabled" 2>/dev/null)
+            [ "$v" = "0" ] && { ok=0; break; }
+        done
+    done
+    [ "$ok" = "1" ] && echo true || echo false
+}
+
+tokens_json() {
+    $TOKEN_BIN list 2>/dev/null | awk 'NR > 1 && NF >= 5 {
+        printf "%s{\"name\":\"%s\",\"role\":\"%s\",\"type\":\"%s\",\"perms\":\"%s\"}",
+               sep, $1, $2, $3, $5;
+        sep = ",";
+    }'
+}
+
+status_json() {
+    printf '{"running":%s,"enabled":%s,"internet":%s,"tokens":[%s]}' \
+        "$(is_running)" "$(is_enabled)" "$(net_state)" "$(tokens_json)"
+}
+
+read_arg() { # file key
+    $JSONFILTER -e "@.$2" < "$1" 2>/dev/null
+}
+
+valid_name() {
+    case "$1" in
+        ''|*[!A-Za-z0-9_.-]*) return 1 ;;
+        *) return 0 ;;
+    esac
+}
+
+valid_perms() {
+    [ -n "$1" ] || return 1
+    for p in $(printf '%s' "$1" | tr ',' ' '); do
+        case "$p" in
+            config_read|config_write|light|devices|water|water_control|relays|settings|telemetry) ;;
+            *) return 1 ;;
+        esac
+    done
+    return 0
+}
+
+err_json() {
+    printf '{"error":"%s"}' "$(json_escape "$1")"
+}
+
+case "$1" in
+    list)
+        cat <<'EOF'
+{"status":{},"set_server":{"enabled":false,"running":false},"set_internet":{"enabled":false},"token_add":{"name":"","perms":"","admin":false},"token_del":{"name":""},"token_perms":{"name":"","perms":""}}
+EOF
+        exit 0
+        ;;
+esac
+
+method="$1"
+[ "$1" = "call" ] && method="$2"
+
+case "$method" in
+    status)
+        status_json
+        ;;
+
+    set_server)
+        tmp=/tmp/espapi-rpcd.$$
+        cat > "$tmp"
+        en=$(read_arg "$tmp" enabled)
+        run=$(read_arg "$tmp" running)
+        rm -f "$tmp"
+
+        case "$en" in
+            true|1) $INIT enable >/dev/null 2>&1 ;;
+            false|0) $INIT disable >/dev/null 2>&1 ;;
+        esac
+        case "$run" in
+            true|1) $INIT start >/dev/null 2>&1 ;;
+            false|0) $INIT stop >/dev/null 2>&1 ;;
+        esac
+        sleep 1
+        status_json
+        ;;
+
+    set_internet)
+        tmp=/tmp/espapi-rpcd.$$
+        cat > "$tmp"
+        en=$(read_arg "$tmp" enabled)
+        rm -f "$tmp"
+
+        case "$en" in
+            true|1) val=1 ;;
+            false|0) val=0 ;;
+            *) err_json "enabled_required"; exit 0 ;;
+        esac
+
+        for spec in "rule espapi-https" "redirect espapi-https" "redirect espapi-web"; do
+            set -- $spec
+            for idx in $(find_idx "$1" "$2"); do
+                $UCI set "firewall.$idx.enabled=$val"
+            done
+        done
+        $UCI commit firewall >/dev/null 2>&1
+        $FW_INIT reload >/dev/null 2>&1
+        sleep 1
+        status_json
+        ;;
+
+    token_add)
+        tmp=/tmp/espapi-rpcd.$$
+        cat > "$tmp"
+        name=$(read_arg "$tmp" name)
+        perms=$(read_arg "$tmp" perms)
+        admin=$(read_arg "$tmp" admin)
+        rm -f "$tmp"
+
+        valid_name "$name" || { err_json "bad_name"; exit 0; }
+        if [ "$admin" = "true" ] || [ "$admin" = "1" ]; then
+            out=$($TOKEN_BIN add "$name" admin --persistent 2>&1)
+        else
+            valid_perms "$perms" || { err_json "bad_perms"; exit 0; }
+            out=$($TOKEN_BIN add "$name" rw --persistent "$perms" 2>&1)
+        fi
+        rc=$?
+        if [ $rc -ne 0 ]; then
+            err_json "$out"
+        else
+            printf '{"ok":true,"token":"%s"}' "$out"
+        fi
+        ;;
+
+    token_del)
+        tmp=/tmp/espapi-rpcd.$$
+        cat > "$tmp"
+        name=$(read_arg "$tmp" name)
+        rm -f "$tmp"
+
+        valid_name "$name" || { err_json "bad_name"; exit 0; }
+        out=$($TOKEN_BIN del "$name" 2>&1)
+        printf '{"ok":true}'
+        ;;
+
+    token_perms)
+        tmp=/tmp/espapi-rpcd.$$
+        cat > "$tmp"
+        name=$(read_arg "$tmp" name)
+        perms=$(read_arg "$tmp" perms)
+        rm -f "$tmp"
+
+        valid_name "$name" || { err_json "bad_name"; exit 0; }
+        valid_perms "$perms" || { err_json "bad_perms"; exit 0; }
+
+        out=$($TOKEN_BIN perms "$name" "$perms" 2>&1)
+        rc=$?
+        if [ $rc -ne 0 ]; then
+            err_json "$out"
+        else
+            printf '{"ok":true}'
+        fi
+        ;;
+
+    *)
+        exit 1
+        ;;
+esac

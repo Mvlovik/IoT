@@ -1,0 +1,20 @@
+#!/bin/sh
+# Копирует свежий сертификат Let's Encrypt в каталог espapi и перезапускает его.
+# Вызывается hotplug-событием acme (issued/renewed).
+case "$ACTION" in
+	issued|renewed) ;;
+	*) exit 0 ;;
+esac
+
+SRC=/etc/acme/iot.example.com_ecc
+[ -f "$SRC/fullchain.cer" ] || exit 0
+[ -f "$SRC/iot.example.com.key" ] || exit 0
+
+cp "$SRC/fullchain.cer" /etc/espapi/tls/le-cert.pem || exit 1
+cp "$SRC/iot.example.com.key" /etc/espapi/tls/le-key.pem || exit 1
+chmod 644 /etc/espapi/tls/le-cert.pem
+chmod 640 /etc/espapi/tls/le-key.pem
+chown root:nogroup /etc/espapi/tls/le-key.pem 2>/dev/null || true
+
+/etc/init.d/espapi restart >/dev/null 2>&1 || true
+logger -t espapi "Let's Encrypt certificate installed for iot.example.com"

@@ -1,0 +1,43 @@
+{
+  "device": "esp32-c5",
+  "version": 3,
+  "tz_offset_min": 180,
+  "speaker": {
+    "enabled": true,
+    "freq_hz": 2000,
+    "beep_ms": 150,
+    "period_ms": 5000,
+    "volume_pct": 100,
+    "fade_in_ms": 20,
+    "fade_out_ms": 20
+  },
+  "access": {
+    "enabled": true,
+    "dry_run": false,
+    "router": {
+      "host": "192.168.0.1",
+      "cookie": "ecos_pw=YOUR_ROUTER_COOKIE; language=cn; bLanguage=ru"
+    },
+    "devices": [
+      {
+        "name": "Пример: телефон",
+        "mac": "02:00:00:00:00:01",
+        "enabled": true,
+        "mode": "allow",
+        "rules": [
+          { "days": "1,2,3,4,5", "on": "07:00", "off": "23:00" },
+          { "days": "6,7", "on": "09:00", "off": "23:30" }
+        ]
+      },
+      {
+        "name": "Пример: планшет без сети ночью",
+        "mac": "02:00:00:00:00:02",
+        "enabled": true,
+        "mode": "block",
+        "rules": [
+          { "days": "1,2,3,4,5,6,7", "on": "22:00", "off": "07:00" }
+        ]
+      }
+    ]
+  }
+}

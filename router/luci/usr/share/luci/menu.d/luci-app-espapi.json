@@ -1,0 +1,13 @@
+{
+	"admin/services/espapi": {
+		"title": "IoT",
+		"order": 1,
+		"action": {
+			"type": "view",
+			"path": "espapi/settings"
+		},
+		"depends": {
+			"acl": [ "luci-app-espapi" ]
+		}
+	}
+}
