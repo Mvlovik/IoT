@@ -1,6 +1,6 @@
 import type { Permission } from './api/types';
 
-export type SectionId = 'overview' | 'keys' | 'settings' | 'light' | 'dirt' | 'water' | 'relays' | 'devices';
+export type SectionId = 'overview' | 'keys' | 'settings' | 'light' | 'esp32' | 'water' | 'relays' | 'devices';
 
 export interface NavItem {
   id: SectionId;
@@ -32,7 +32,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: 'water', label: 'Водяная станция', permissions: [ 'water' ] },
       { id: 'relays', label: 'Реле', permissions: [ 'relays' ] },
       { id: 'light', label: 'Свет (подсветка)', permissions: [ 'light' ] },
-      { id: 'dirt', label: 'DIRT_ESP32', permissions: [ 'config_read', 'config_write' ] }
+      { id: 'esp32', label: 'ESP32', permissions: [ 'config_read', 'config_write' ] }
     ]
   },
   {
@@ -45,12 +45,12 @@ export const NAV_GROUPS: NavGroup[] = [
 ];
 
 export function hashFor(id: SectionId): string {
-  return id === 'dirt' ? 'dirt-esp32' : id;
+  return id;
 }
 
 export function sectionFromHash(hash: string): SectionId | null {
   const value = hash.replace(/^#/, '');
-  if (value === 'config' || value === 'log' || value === 'dirt-esp32' || value === 'dirt') return 'dirt';
+  if (value === 'config' || value === 'log' || value === 'esp32') return 'esp32';
   if (value === 'keys' || value === 'light' || value === 'devices' ||
       value === 'water' || value === 'overview' || value === 'relays' ||
       value === 'settings') return value;

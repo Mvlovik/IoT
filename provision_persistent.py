@@ -1,6 +1,6 @@
 import os, re, paramiko
 
-HOST = "192.168.10.1"
+HOST = "192.0.2.1"
 PWD = os.environ["ROUTER_PASSWORD"]
 ROOT = r"C:\espapi"
 

@@ -6,7 +6,7 @@ secrets = os.path.join(ROOT, "esp32-config-client", "include", "secrets.h")
 
 c = paramiko.SSHClient()
 c.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-c.connect("192.168.10.1", username="root", password=PWD, look_for_keys=False, allow_agent=False, timeout=15)
+c.connect("192.0.2.1", username="root", password=PWD, look_for_keys=False, allow_agent=False, timeout=15)
 
 def run(cmd):
     _, out, err = c.exec_command(cmd, timeout=60)

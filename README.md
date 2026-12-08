@@ -25,29 +25,32 @@ ESP32-C5 ──HTTPS 8443, TLS1.2+, pinned CA, X-Api-Key──►  OpenWrt: espa
   Вводятся один раз на устройстве; отзываются через UI «Ключи» или
   `espapi-token del`.
 - Сертификаты: локальный CA + серверный сертификат (SAN: `espapi.lan`,
-  `espapi.local`, `192.168.10.1`, `203.0.113.10`, два IPv6-адреса).
+  `espapi.local`, `192.0.2.1`, `203.0.113.10`, два IPv6-адреса).
   CA SHA-256: `06:1F:6F:D2:70:C0:32:14:8B:62:4A:BB:A3:56:21:B2:ED:69:51:9D:48:24:9E:11:49:CD:90:B5:87:BE:F3:5D`
 
 ### Адреса
 
 | Где | URL |
 |---|---|
-| LAN | `https://192.168.10.1:8443/` |
+| LAN | `https://192.0.2.1:8443/` |
 | IPv4 (интернет) | `https://iot.example.com/` (443, Let's Encrypt) или `https://203.0.113.10:8443/` (локальный CA) |
-| IPv6 (интернет) | `https://[2a00:56c0:217b:9900::1]:8443/` |
-| IPv6 (второй префикс) | `https://[2a00:56c0:42e:7834:6022:a2f0:1274:880a]:8443/` |
+| IPv6 (интернет) | `https://[2001:db8::1]:8443/` |
+| IPv6 (второй префикс) | `https://[2001:db8::2]:8443/` |
+
+> Адреса из диапазонов `192.0.2.0/24`, `203.0.113.0/24` и `2001:db8::/32` —
+> документационные примеры; замените их на свои.
 
 Пробросы (LuCI → Network → Firewall → Port Forwards, IPv4):
-- `espapi-web`: WAN 443 → `192.168.10.1:8444` — `https://iot.example.com/`
+- `espapi-web`: WAN 443 → `192.0.2.1:8444` — `https://iot.example.com/`
   с сертификатом Let's Encrypt;
-- `espapi-https`: WAN 8443 → `192.168.10.1:8443` — прямой порт с локальным CA.
+- `espapi-https`: WAN 8443 → `192.0.2.1:8443` — прямой порт с локальным CA.
 
 Плюс input-правило `espapi-https` (ACCEPT 8443/tcp с WAN) — оно нужно уже после
 DNAT, чтобы пакет попал в локальный сервис. IPv6 идёт без NAT и использует
 8443 (443 по IPv6 остаётся за LuCI/закрыт).
 
-> LAN-адрес `https://192.168.10.1/` — это LuCI. espapi на LAN:
-> `https://192.168.10.1:8443/`.
+> LAN-адрес `https://192.0.2.1/` — это LuCI. espapi на LAN:
+> `https://192.0.2.1:8443/`.
 
 Доступность 8443 и 443 из интернета проверена внешним сервисом
 (check-host.net, узлы в Италии/Японии/Польше).
@@ -128,19 +131,19 @@ ESP32). Для обычного входа они больше не нужны.
 CA=espapi-ca.pem
 TOKEN=...   # из tokens.local.txt или espapi-token show phone
 
-curl -sS --cacert $CA https://192.168.10.1:8443/api/v1/config \
+curl -sS --cacert $CA https://192.0.2.1:8443/api/v1/config \
      -H "X-Api-Key: $TOKEN"
 
-curl -sS --cacert $CA -X PUT https://192.168.10.1:8443/api/v1/config \
+curl -sS --cacert $CA -X PUT https://192.0.2.1:8443/api/v1/config \
      -H "X-Api-Key: $TOKEN" -H "Content-Type: application/json" \
      --data-binary @config.json
 
 # управление ключами
-curl -sS --cacert $CA https://192.168.10.1:8443/api/v1/tokens -H "X-Api-Key: $TOKEN"
+curl -sS --cacert $CA https://192.0.2.1:8443/api/v1/tokens -H "X-Api-Key: $TOKEN"
 curl -sS --cacert $CA -X POST \
-     "https://192.168.10.1:8443/api/v1/tokens?name=tablet&role=ro" -H "X-Api-Key: $TOKEN"
+     "https://192.0.2.1:8443/api/v1/tokens?name=tablet&role=ro" -H "X-Api-Key: $TOKEN"
 curl -sS --cacert $CA -X DELETE \
-     "https://192.168.10.1:8443/api/v1/tokens?name=tablet" -H "X-Api-Key: $TOKEN"
+     "https://192.0.2.1:8443/api/v1/tokens?name=tablet" -H "X-Api-Key: $TOKEN"
 ```
 
 Windows: `curl.exe --ssl-no-revoke --cacert espapi-ca.pem ...`
@@ -158,7 +161,7 @@ Windows: `curl.exe --ssl-no-revoke --cacert espapi-ca.pem ...`
 Показываются только доступные по правам пункты:
 
 - **Система** → **Обзор**, **Ключи**;
-- **IoT** → **Водяная станция**, **Свет (подсветка)**, **DIRT_ESP32**
+- **IoT** → **Водяная станция**, **Свет (подсветка)**, **ESP32**
   (одна страница с вкладками **Конфиг** и **Журнал**);
 - **Роутер** → **Устройства**.
 
@@ -175,7 +178,7 @@ uptime сервера. Каждая карточка ведёт в свой ра
   для проверки прав;
 - `web/src/navigation.ts` — группы и пункты меню;
 - `web/src/components/Sidebar.tsx` — аккордеон групп и активный пункт;
-- `web/src/sections/DirtEsp32Page.tsx` — страница `DIRT_ESP32` с вкладками,
+- `web/src/sections/Esp32Page.tsx` — страница `ESP32` с вкладками,
   `web/src/panels/*` — панели конфига и журнала;
 - `web/src/hooks/usePolling.ts` — последовательный опрос без накопления
   запросов; на скрытой вкладке запросы не отправляются;
@@ -262,7 +265,7 @@ espapi-token del phone         # отозвать (сразу)
 бессрочно. Через `ttl` это же доступно в API:
 
 ```sh
-curl -X POST "https://192.168.10.1:8443/api/v1/tokens?name=guest&perms=light&ttl=86400"
+curl -X POST "https://192.0.2.1:8443/api/v1/tokens?name=guest&perms=light&ttl=86400"
 ```
 
 Ключ удаляется автоматически, когда срок истёк (ответ `401 key_expired`).
@@ -379,7 +382,7 @@ API: `GET /api/v1/devices`.
 Xiaomi-роутера по MAC-адресу по гибкому недельному графику. Расписание
 исполняет сама ESP32-C5: она забирает конфиг с espapi по глобальному IP,
 считает локальное время и правит `blackList` роутера через его JSON-API
-`/goform/getQos` + `/goform/setQoS` (тот же приём, что в `dirt_server`).
+`/goform/getQos` + `/goform/setQoS` (тот же приём, что в веб-интерфейсе роутера).
 Сервер espapi остаётся только хранилищем конфига; отдельный демон или
 nftables на роутере не нужны.
 
@@ -388,7 +391,7 @@ nftables на роутере не нужны.
   "enabled": true,
   "dry_run": false,
   "router": {
-    "host": "192.168.0.1",
+    "host": "192.0.2.1",
     "cookie": "ecos_pw=YOUR_ROUTER_COOKIE; language=cn; bLanguage=ru"
   },
   "devices": [
@@ -421,7 +424,7 @@ nftables на роутере не нужны.
 |---|---|
 | `access.enabled` | общий выключатель: `false` — ESP32 не трогает blackList |
 | `access.dry_run` | `true` — только писать в лог, не отправлять `setQoS` |
-| `access.router.host` | адрес роутера в LAN (по умолчанию `192.168.0.1`) |
+| `access.router.host` | адрес роутера в LAN (по умолчанию `192.0.2.1`) |
 | `access.router.cookie` | cookie авторизации веб-интерфейса роутера |
 | `access.tz_offset_min` | часовой пояс расписания в минутах от UTC (по умолчанию `180`, МСК) |
 | `devices[].name` | подпись для человека |
@@ -445,20 +448,20 @@ ESP32 проверяет расписание раз в 30 секунд. Она 
 заблокировано, а роутер не трогается.
 
 > Путь `POST /goform/setQoS` и `Content-Type: application/json` взяты из
-> `dirt_server`. Если в веб-интерфейсе роутера блокировка устройства уходит
+> прошивки роутера. Если в веб-интерфейсе роутера блокировка устройства уходит
 > другим запросом (DevTools → Network), поправьте путь в
 > `esp32-config-client/src/main.cpp`.
 
 Управлять расписанием можно из любого места через глобальный IP:
-`https://203.0.113.10/` → **IoT → DIRT_ESP32 → Конфиг** (нужен ключ с
+`https://203.0.113.10/` → **IoT → ESP32 → Конфиг** (нужен ключ с
 `config_write`). ESP32 забирает изменения в течение минуты.
 Текущее состояние ESP32 пишет в Serial (`[access] ...`).
 
-## Водяная станция (ESP8266 + STM32, 192.168.10.172:81)
+## Водяная станция (ESP8266 + STM32, 192.0.2.172:81)
 
 Станция живёт за вторым роутером (TP-Link) в отдельной подсети. На TP-Link
 настроен проброс порта `81` на ESP, поэтому из основной сети станция доступна
-как `ws://192.168.10.172:81`; в интернет порт не выставлен.
+как `ws://192.0.2.172:81`; в интернет порт не выставлен.
 
 - ESP8266 — WebSocket-**сервер**, рассылает телеметрию каждые 200 мс и пингует
   клиента. Без ответа `pong` он перестаёт слать данные, поэтому espapi держит
@@ -509,7 +512,7 @@ ESP32 проверяет расписание раз в 30 секунд. Она 
 Плата на ESP-12F (WT8266-S5) с реле на N-MOSFET. Прошивка — проект
 `relay-unit/` в этом репозитории (PlatformIO, `espressif8266`):
 
-- Wi-Fi `OpenWrt`, статический IP `192.168.10.180:80`;
+- Wi-Fi `OpenWrt`, статический IP `192.0.2.180:80`;
 - `GPIO4` — затвор MOSFET (HIGH = реле включено), `GPIO14` — светодиод;
 - HTTP: `GET /state`, `GET /info`, `GET|POST /set?ch=1&on=1`;
 - поддерживает **несколько каналов**: в `platformio.ini` задаётся
@@ -558,19 +561,19 @@ Europe/Moscow) и отправляет команду только при изм
 Список плат хранится в `/etc/espapi/data/relays` (формат
 `id|имя|host|порт|каналы`, строки `rule|...` и `sched|...`).
 
-## Свет (ESP8266, 192.168.10.176)
+## Свет (ESP8266, 192.0.2.176)
 
 Лампа управляется отдельной платой:
 
-- состояние: WebSocket `ws://192.168.10.176:81` (JSON `ch2`, `ch3`,
+- состояние: WebSocket `ws://192.0.2.176:81` (JSON `ch2`, `ch3`,
   `voltage`, `low_bat`);
-- команды: HTTP `http://192.168.10.176/set?ch=2|3&value=0..255` и
+- команды: HTTP `http://192.0.2.176/set?ch=2|3&value=0..255` и
   `/mode?mode=off|evening|max|night`.
 
 Сайт не ходит в лампу напрямую (она доступна только из LAN). Браузер
 обращается к espapi по HTTPS, а espapi проксирует состояние через WebSocket
 лампы и команды через её HTTP. Для этого у ключа должно быть право `light`,
-а у espapi — сетевой доступ к `192.168.10.176`.
+а у espapi — сетевой доступ к `192.0.2.176`.
 
 На странице блок «Свет»: напряжение, значения каналов, два ползунка (жёлтый
 `ch2`, белый `ch3`) и кнопки «Вечерний / Макс / Выкл / Ночник». Состояние
@@ -592,7 +595,7 @@ Europe/Moscow) и отправляет команду только при изм
   нельзя. Права существующего администратора в LuCI не редактируются —
   только отзыв ключа.
 
-Прямой адрес: `https://192.168.10.1/cgi-bin/luci/admin/services/espapi`.
+Прямой адрес: `https://192.0.2.1/cgi-bin/luci/admin/services/espapi`.
 
 Реализация:
 
@@ -609,8 +612,8 @@ Europe/Moscow) и отправляет команду только при изм
 
 ```sh
 espapi-cert info
-espapi-cert set "espapi.lan,192.168.10.1,203.0.113.10"
-espapi-cert set "my-name.duckdns.org,192.168.10.1"   # после настройки DDNS
+espapi-cert set "espapi.lan,192.0.2.1,203.0.113.10"
+espapi-cert set "my.example.com,192.0.2.1"   # после настройки DDNS
 ```
 
 Скрипт сам перезапускает сервис и обновляет `www/espapi-ca.crt`.
@@ -654,7 +657,7 @@ pio run -d esp32-config-client -t upload
 C5 измеряет напряжение батареи через делитель и раз в 5 минут отправляет его
 на `POST /api/v1/telemetry/battery` (нужно право `telemetry`). Значение
 хранится в `/etc/espapi/data/battery` и показывается карточкой на странице
-**DIRT_ESP32**.
+**ESP32**.
 
 Текущая аппаратная конфигурация:
 
@@ -693,8 +696,8 @@ C5 измеряет напряжение батареи через делите�
 Сайт доступен как **https://iot.example.com/**.
 
 - DNS: A-запись `iot` → `203.0.113.10` (регистратор Timeweb).
-- `443` (WAN) → `192.168.10.1:8444` — espapi с сертификатом Let's Encrypt;
-- `8443` (WAN/LAN) → `192.168.10.1:8443` — тот же espapi, но с локальным CA:
+- `443` (WAN) → `192.0.2.1:8444` — espapi с сертификатом Let's Encrypt;
+- `8443` (WAN/LAN) → `192.0.2.1:8443` — тот же espapi, но с локальным CA:
   этот порт использует ESP32-C5 (он проверяет `espapi-ca.crt`), поэтому его
   сертификат не меняется.
 
@@ -722,7 +725,7 @@ openssl x509 -in /etc/espapi/tls/le-cert.pem -noout -subject -dates
 curl -sI https://iot.example.com/ | head -1
 ```
 
-Локально по `https://192.168.10.1:8443` браузер покажет предупреждение
+Локально по `https://192.0.2.1:8443` браузер покажет предупреждение
 (там локальный CA) — это нормально; по домену сертификат валидный.
 
 Если PPPoE-адрес сменится, A-запись нужно обновить (DDNS) — иначе домен
@@ -736,7 +739,7 @@ ESP32 использует этот же адрес.
 
 Если когда-нибудь адрес всё же изменится (смена тарифа/провайдера):
 
-1. `espapi-cert set "новый.ip,192.168.10.1"`
+1. `espapi-cert set "новый.ip,192.0.2.1"`
 2. поправить `ESPAPI_HOST` в `secrets.h` и перепрошить ESP32.
 
 DDNS при этом не обязателен.

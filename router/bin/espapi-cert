@@ -3,7 +3,7 @@
 #
 # usage:
 #   espapi-cert info
-#   espapi-cert set "espapi.lan,my.ddns.net,192.168.10.1,2a00:..."
+#   espapi-cert set "espapi.lan,my.example.com,192.0.2.1,2001:db8::1"
 #   espapi-cert set --days 365 "host1,1.2.3.4"
 #
 # The CA (ca.pem) is stable: pin it once on the ESP32, then server certs can be

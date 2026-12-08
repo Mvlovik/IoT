@@ -60,7 +60,7 @@ export default function LightSection() {
       <div className="section-head">
         <div>
           <h2>Свет</h2>
-          <p className="muted">Лампа 192.168.10.176</p>
+          <p className="muted">Лампа 192.0.2.176</p>
         </div>
         <span className={`pill ${online ? 'ok' : 'off'}`}>{online ? 'онлайн' : 'нет связи'}</span>
       </div>

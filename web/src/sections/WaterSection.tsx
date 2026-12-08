@@ -144,7 +144,7 @@ export default function WaterSection() {
       <div className="section-head">
         <div>
           <h2>Водяная станция</h2>
-          <p className="muted">ESP8266 + STM32 · 192.168.10.172 · UART 19200</p>
+          <p className="muted">ESP8266 + STM32 · 192.0.2.172 · UART 19200</p>
         </div>
         <div className="toolbar">
           <span className={`pill ${state?.link ? (state.age > 10 ? 'warn' : 'ok') : 'off'}`}>

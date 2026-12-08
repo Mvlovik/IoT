@@ -83,7 +83,7 @@ struct AccessDevice {
 struct AccessConfig {
     bool   enabled = false;
     bool   dry_run = true;
-    String host    = "192.168.0.1";
+    String host    = "192.0.2.1";
     String cookie  = "ecos_pw=YOUR_ROUTER_COOKIE; language=cn; bLanguage=ru";
     int    tz_offset_min = 180;
     std::vector<AccessDevice> devices;
@@ -182,7 +182,7 @@ static AccessConfig parse_access(JsonObjectConst root)
 
     JsonObjectConst router = access["router"].as<JsonObjectConst>();
     if (!router.isNull()) {
-        c.host   = String((const char*)(router["host"] | "192.168.0.1"));
+        c.host   = String((const char*)(router["host"] | "192.0.2.1"));
         c.cookie = String((const char*)(router["cookie"] |
                                         "ecos_pw=YOUR_ROUTER_COOKIE; language=cn; bLanguage=ru"));
     }

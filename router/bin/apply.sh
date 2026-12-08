@@ -59,7 +59,7 @@ chmod 600 "$DATA/tokens"
 
 # TLS (CA + server cert) if missing or not signed by our CA
 if [ ! -s "$BASE/tls/ca.pem" ] || ! openssl verify -CAfile "$BASE/tls/ca.pem" "$BASE/tls/cert.pem" >/dev/null 2>&1; then
-	"$BASE/bin/espapi-cert" set "espapi.lan,espapi.local,192.168.10.1,203.0.113.10"
+	"$BASE/bin/espapi-cert" set "espapi.lan,espapi.local,192.0.2.1,203.0.113.10"
 fi
 
 chown root:root "$BASE/tls/ca.key" 2>/dev/null || true
@@ -92,7 +92,7 @@ ensure_redirect() { # name src_dport dest_port
 	uci set "firewall.$_sec.proto=tcp"
 	uci set "firewall.$_sec.src_dport=$2"
 	uci set "firewall.$_sec.dest=lan"
-	uci set "firewall.$_sec.dest_ip=192.168.10.1"
+	uci set "firewall.$_sec.dest_ip=192.0.2.1"
 	uci set "firewall.$_sec.dest_port=$3"
 	uci set "firewall.$_sec.target=DNAT"
 	uci set "firewall.$_sec.family=ipv4"

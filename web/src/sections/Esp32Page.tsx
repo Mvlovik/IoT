@@ -14,7 +14,7 @@ interface Props {
   canLog: boolean;
 }
 
-export default function DirtEsp32Page({ canReadConfig, canWriteConfig, canLog }: Props) {
+export default function Esp32Page({ canReadConfig, canWriteConfig, canLog }: Props) {
   const [tab, setTab] = useState<Tab>(canReadConfig ? 'config' : 'log');
   const [battery, setBattery] = useState<BatteryResponse | null>(null);
   const [batteryError, setBatteryError] = useState('');
@@ -48,7 +48,7 @@ export default function DirtEsp32Page({ canReadConfig, canWriteConfig, canLog }:
     <section className="section">
       <div className="section-head">
         <div>
-          <h2>DIRT_ESP32</h2>
+          <h2>ESP32</h2>
           <p className="muted">Конфигурация и журнал обращений ESP32-C5</p>
         </div>
       </div>

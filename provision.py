@@ -1,6 +1,6 @@
 import os, re, paramiko
 
-HOST = "192.168.10.1"
+HOST = "192.0.2.1"
 PWD = os.environ["ROUTER_PASSWORD"]
 ROOT = r"C:\espapi"
 
@@ -38,7 +38,7 @@ with open(os.path.join(ROOT, "tokens.local.txt"), "w", encoding="utf-8") as f:
     f.write("# Each code works exactly once:\n")
     f.write("#   admin/phone/phone1 -> web login (consumed, then 12h session)\n")
     f.write("#   esp32             -> one-time enrollment code (firmware, consumed on first boot)\n")
-    f.write("# Create new: ssh root@192.168.10.1 'espapi-token add <name> rw'\n\n")
+    f.write("# Create new: ssh root@192.0.2.1 'espapi-token add <name> rw'\n\n")
     for k, v in tokens.items():
         f.write(f"{k}: {v}\n")
 

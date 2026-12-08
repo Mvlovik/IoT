@@ -1,6 +1,6 @@
 import os, sys, io, tarfile, subprocess, shutil, paramiko
 
-HOST = os.environ.get("ROUTER_HOST", "192.168.10.1")
+HOST = os.environ.get("ROUTER_HOST", "192.0.2.1")
 USER = os.environ.get("ROUTER_USER", "root")
 PWD  = os.environ["ROUTER_PASSWORD"]
 ROOT = r"C:\espapi"

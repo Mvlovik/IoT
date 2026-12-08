@@ -15,7 +15,7 @@
     "enabled": true,
     "dry_run": false,
     "router": {
-      "host": "192.168.0.1",
+      "host": "192.0.2.1",
       "cookie": "ecos_pw=YOUR_ROUTER_COOKIE; language=cn; bLanguage=ru"
     },
     "devices": [

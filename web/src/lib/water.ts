@@ -6,7 +6,7 @@ export interface BitInfo {
   hint?: string;
 }
 
-/** Биты поля `e` (StationErrorState в прошивке STM32, C:\stm32\Water). */
+/** Биты поля `e` (StationErrorState в прошивке STM32, water-firmware). */
 export const ERROR_BITS: BitInfo[] = [
   { bit: 0, label: 'Насос работает дольше 10 минут', hint: 'CRITICAL_PUMP_TIMEOUT' },
   { bit: 1, label: 'Датчик давления', hint: 'ERROR_PRESSURE_SENSOR (в прошивке не выставляется)' },

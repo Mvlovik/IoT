@@ -1296,8 +1296,8 @@ bool devices_json(std::string& out) {
     std::vector<DevRow> list;
     for (auto& kv : rows) {
         DevRow& r = kv.second;
-        if (r.ip == "192.168.10.1") continue;
-        if (!r.ip.empty() && r.ip.rfind("192.168.10.", 0) != 0) continue;
+        if (r.ip == "192.0.2.1") continue;
+        if (!r.ip.empty() && r.ip.rfind("192.0.2.", 0) != 0) continue;
         list.push_back(r);
     }
     std::sort(list.begin(), list.end(), [](const DevRow& a, const DevRow& b) {
@@ -1400,9 +1400,9 @@ std::string query_param(const std::string& q, const std::string& key) {
 }
 
 // ---------------------------------------------------------------------------
-// lamp at 192.168.10.176: commands via HTTP, state via WebSocket :81
+// lamp at 192.0.2.176: commands via HTTP, state via WebSocket :81
 // ---------------------------------------------------------------------------
-constexpr const char* kLightHost = "192.168.10.176";
+constexpr const char* kLightHost = "192.0.2.176";
 constexpr int         kLightHttpPort = 80;
 constexpr int         kLightWsPort = 81;
 
@@ -1604,14 +1604,14 @@ bool light_state_raw(std::string& payload) {
 }
 
 // ---------------------------------------------------------------------------
-// water station at 192.168.10.172:81
+// water station at 192.0.2.172:81
 //
 // The ESP8266 is a plain ws:// *server*: it broadcasts telemetry every 200 ms
 // and answers nothing on its own (only pings us).  We hold one long-lived
 // connection, answer pings, cache the last frame and keep our own history,
 // because the device stores only ~5 minutes (1500 x 200 ms, uptime clock).
 // ---------------------------------------------------------------------------
-constexpr const char* kWaterHost = "192.168.10.172";
+constexpr const char* kWaterHost = "192.0.2.172";
 constexpr int         kWaterPort = 81;
 
 constexpr size_t kWaterRawSize  = 360;   // 10 s  x 1 h
@@ -2665,7 +2665,7 @@ double water_caliber_factor() {
 // ---------------------------------------------------------------------------
 // Relay Unit: реестр ESP8266-плат с реле (несколько каналов на плату).
 // Файл /etc/espapi/data/relays, формат:
-//   r1|Имя|192.168.10.180|80|1
+//   r1|Имя|192.0.2.180|80|1
 //   rule|r1|1|1,2,3,4,5|08:00|20:00
 // ---------------------------------------------------------------------------
 struct RelayRule {

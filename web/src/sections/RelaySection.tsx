@@ -495,7 +495,7 @@ export default function RelaySection() {
   const [coords, setCoords] = useState({ lat: 44.1517, lon: 43.4731 });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [form, setForm] = useState({ name: '', host: '192.168.10.172', port: '8080', channels: '1' });
+  const [form, setForm] = useState({ name: '', host: '192.0.2.172', port: '8080', channels: '1' });
   const [editing, setEditing] = useState<RelayUnit | null>(null);
   const [editForm, setEditForm] = useState({ name: '', host: '', port: '', channels: '' });
   const [now, setNow] = useState(minutesNow());
@@ -649,7 +649,7 @@ export default function RelaySection() {
     try {
       await api.createRelay(form.name.trim(), form.host.trim(),
         Number(form.port) || 80, Number(form.channels) || 1);
-      setForm({ name: '', host: '192.168.10.172', port: '8080', channels: '1' });
+      setForm({ name: '', host: '192.0.2.172', port: '8080', channels: '1' });
       setNotice('Реле добавлено');
       await load();
     } catch (err) {

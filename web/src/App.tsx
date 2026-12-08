@@ -9,7 +9,7 @@ const OverviewSection = lazy(() => import('./sections/OverviewSection'));
 const LightSection = lazy(() => import('./sections/LightSection'));
 const DevicesSection = lazy(() => import('./sections/DevicesSection'));
 const KeysSection = lazy(() => import('./sections/KeysSection'));
-const DirtEsp32Page = lazy(() => import('./sections/DirtEsp32Page'));
+const Esp32Page = lazy(() => import('./sections/Esp32Page'));
 const WaterSection = lazy(() => import('./sections/WaterSection'));
 const RelaySection = lazy(() => import('./sections/RelaySection'));
 const SettingsSection = lazy(() => import('./sections/SettingsSection'));
@@ -89,9 +89,9 @@ export default function App() {
         return <RelaySection />;
       case 'settings':
         return <SettingsSection />;
-      case 'dirt':
+      case 'esp32':
         return (
-          <DirtEsp32Page
+          <Esp32Page
             canReadConfig={canReadConfig}
             canWriteConfig={can('config_write')}
             canLog={canAny('config_read', 'config_write')}
