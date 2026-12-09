@@ -1623,6 +1623,10 @@ struct WaterPoint {
     int64_t ts = 0;
     float   p = 0, c1 = 0, c2 = 0, temp = 0;
     uint8_t e = 0, s = 0;
+    /* Для 24h/7d: давление min/max и пики тока в buckets. */
+    float   p_min = 0, p_max = 0;
+    float   c1_min = 0, c1_max = 0;
+    float   c2_min = 0, c2_max = 0;
 };
 
 struct WaterRuntime {
@@ -1654,6 +1658,14 @@ struct WaterRuntime {
     double  h_sum_p = 0, h_sum_c1 = 0, h_sum_c2 = 0, h_sum_t = 0;
     int     h_cnt = 0;
     uint8_t h_e = 0, h_s = 0;
+
+    /* min/max внутри текущей минуты и часа */
+    float p_min = 0, p_max = 0;
+    float c1_min = 0, c1_max = 0;
+    float c2_min = 0, c2_max = 0;
+    float h_p_min = 0, h_p_max = 0;
+    float h_c1_min = 0, h_c1_max = 0;
+    float h_c2_min = 0, h_c2_max = 0;
 };
 
 WaterRuntime g_water;
@@ -1872,9 +1884,11 @@ void water_handle_history(const std::string& msg) {
         json_num(obj, "temp", temp);
         json_num(obj, "e", e);
         json_num(obj, "s", s);
-        chunk.push_back(WaterPoint{(int64_t)t, (float)p, (float)std::fabs(c1),
-                                   (float)std::fabs(c2), (float)temp,
-                                   (uint8_t)e, (uint8_t)s});
+        float ac1 = (float)std::fabs(c1);
+        float ac2 = (float)std::fabs(c2);
+        chunk.push_back(WaterPoint{(int64_t)t, (float)p, ac1, ac2, (float)temp,
+                                   (uint8_t)e, (uint8_t)s,
+                                   (float)p, (float)p, ac1, ac1, ac2, ac2});
     }
     if (chunk.empty()) return;
 
@@ -2322,21 +2336,38 @@ void water_handle_message(const std::string& msg) {
 
     usage_update(p, std::fabs(c1), now);
 
+    float ac1 = (float)std::fabs(c1);
+    float ac2 = (float)std::fabs(c2);
+
     water_push(g_water.fast,
-               WaterPoint{now, (float)p, (float)std::fabs(c1), (float)std::fabs(c2),
-                          (float)temp, (uint8_t)e, (uint8_t)s},
+               WaterPoint{now, (float)p, ac1, ac2, (float)temp, (uint8_t)e, (uint8_t)s,
+                          (float)p, (float)p, ac1, ac1, ac2, ac2},
                1500);
 
     if (g_water.raw_ts == 0 || now - g_water.raw_ts >= 10) {
-        water_push(g_water.raw, WaterPoint{now, (float)p, (float)c1, (float)c2, (float)temp,
-                                           (uint8_t)e, (uint8_t)s},
+        water_push(g_water.raw, WaterPoint{now, (float)p, ac1, ac2, (float)temp,
+                                           (uint8_t)e, (uint8_t)s,
+                                           (float)p, (float)p, ac1, ac1, ac2, ac2},
                    kWaterRawSize);
         g_water.raw_ts = now;
     }
 
+    if (g_water.cnt == 0) {
+        g_water.p_min = g_water.p_max = (float)p;
+        g_water.c1_min = g_water.c1_max = ac1;
+        g_water.c2_min = g_water.c2_max = ac2;
+    } else {
+        if (p < g_water.p_min) g_water.p_min = (float)p;
+        if (p > g_water.p_max) g_water.p_max = (float)p;
+        if (ac1 < g_water.c1_min) g_water.c1_min = ac1;
+        if (ac1 > g_water.c1_max) g_water.c1_max = ac1;
+        if (ac2 < g_water.c2_min) g_water.c2_min = ac2;
+        if (ac2 > g_water.c2_max) g_water.c2_max = ac2;
+    }
+
     g_water.sum_p += p;
-    g_water.sum_c1 += c1;
-    g_water.sum_c2 += c2;
+    g_water.sum_c1 += ac1;
+    g_water.sum_c2 += ac2;
     g_water.sum_t += temp;
     g_water.cnt++;
 
@@ -2348,8 +2379,28 @@ void water_handle_message(const std::string& msg) {
             WaterPoint pt{(int64_t)g_water.min_bucket * 60,
                           (float)(g_water.sum_p / n), (float)(g_water.sum_c1 / n),
                           (float)(g_water.sum_c2 / n), (float)(g_water.sum_t / n),
-                          (uint8_t)e, (uint8_t)s};
+                          (uint8_t)e, (uint8_t)s,
+                          g_water.p_min, g_water.p_max,
+                          g_water.c1_min, g_water.c1_max,
+                          g_water.c2_min, g_water.c2_max};
             water_push(g_water.mins, pt, kWaterMinSize);
+
+            if (g_water.h_cnt == 0) {
+                g_water.h_p_min = pt.p_min;
+                g_water.h_p_max = pt.p_max;
+                g_water.h_c1_min = pt.c1_min;
+                g_water.h_c1_max = pt.c1_max;
+                g_water.h_c2_min = pt.c2_min;
+                g_water.h_c2_max = pt.c2_max;
+            } else {
+                if (pt.p_min < g_water.h_p_min) g_water.h_p_min = pt.p_min;
+                if (pt.p_max > g_water.h_p_max) g_water.h_p_max = pt.p_max;
+                if (pt.c1_min < g_water.h_c1_min) g_water.h_c1_min = pt.c1_min;
+                if (pt.c1_max > g_water.h_c1_max) g_water.h_c1_max = pt.c1_max;
+                if (pt.c2_min < g_water.h_c2_min) g_water.h_c2_min = pt.c2_min;
+                if (pt.c2_max > g_water.h_c2_max) g_water.h_c2_max = pt.c2_max;
+            }
+
             g_water.h_sum_p += pt.p;
             g_water.h_sum_c1 += pt.c1;
             g_water.h_sum_c2 += pt.c2;
@@ -2371,7 +2422,10 @@ void water_handle_message(const std::string& msg) {
             WaterPoint pt{(int64_t)g_water.hour_bucket * 3600,
                           (float)(g_water.h_sum_p / n), (float)(g_water.h_sum_c1 / n),
                           (float)(g_water.h_sum_c2 / n), (float)(g_water.h_sum_t / n),
-                          g_water.h_e, g_water.h_s};
+                          g_water.h_e, g_water.h_s,
+                          g_water.h_p_min, g_water.h_p_max,
+                          g_water.h_c1_min, g_water.h_c1_max,
+                          g_water.h_c2_min, g_water.h_c2_max};
             water_push(g_water.hours, pt, kWaterHourSize);
         }
         g_water.hour_bucket = hb;
@@ -2553,19 +2607,56 @@ void water_history_json(const std::string& range, std::string& out) {
     size_t step = (n + max_points - 1) / max_points;
     if (step == 0) step = 1;
 
-    // берём каждую step-ю точку с конца (чтобы попала последняя), но выдаём
-    // строго по возрастанию времени — график рисуется слева направо
-    std::vector<size_t> idx;
-    idx.reserve(n / step + 1);
-    for (size_t k = 0; k * step < n; ++k) idx.push_back(n - 1 - k * step);
+    // Сжимаем по buckets, сохраняя min/max и пики тока. Просто брать
+    // каждую N-ю точку нельзя: одиночный пусковой пик теряется.
+    std::vector<WaterPoint> buckets;
+    buckets.reserve((n + step - 1) / step);
+    size_t end = n;
+    while (end > 0) {
+        size_t start = end > step ? end - step : 0;
+        WaterPoint agg;
+        agg.ts = (*src)[end - 1].ts;
+        agg.e = (*src)[end - 1].e;
+        agg.s = (*src)[end - 1].s;
+        agg.p_min = 1e30f; agg.p_max = -1e30f;
+        agg.c1_min = 1e30f; agg.c1_max = -1e30f;
+        agg.c2_min = 1e30f; agg.c2_max = -1e30f;
+
+        double sp = 0, sc1 = 0, sc2 = 0, st = 0;
+        size_t cnt = 0;
+        for (size_t i = start; i < end; ++i) {
+            const WaterPoint& pt = (*src)[i];
+            sp += pt.p; sc1 += pt.c1; sc2 += pt.c2; st += pt.temp;
+            if (pt.p_min < agg.p_min) agg.p_min = pt.p_min;
+            if (pt.p_max > agg.p_max) agg.p_max = pt.p_max;
+            if (pt.c1_min < agg.c1_min) agg.c1_min = pt.c1_min;
+            if (pt.c1_max > agg.c1_max) agg.c1_max = pt.c1_max;
+            if (pt.c2_min < agg.c2_min) agg.c2_min = pt.c2_min;
+            if (pt.c2_max > agg.c2_max) agg.c2_max = pt.c2_max;
+            cnt++;
+        }
+        if (cnt > 0) {
+            double d = (double)cnt;
+            agg.p = (float)(sp / d);
+            agg.c1 = (float)(sc1 / d);
+            agg.c2 = (float)(sc2 / d);
+            agg.temp = (float)(st / d);
+        }
+        buckets.push_back(agg);
+        end = start;
+    }
 
     bool first = true;
-    for (auto it = idx.rbegin(); it != idx.rend(); ++it) {
-        const WaterPoint& pt = (*src)[*it];
-        char buf[160];
-        std::snprintf(buf, sizeof(buf), "[%lld,%.2f,%.3f,%.3f,%.1f,%u,%u]",
+    for (auto it = buckets.rbegin(); it != buckets.rend(); ++it) {
+        const WaterPoint& pt = *it;
+        char buf[192];
+        std::snprintf(buf, sizeof(buf),
+                      "[%lld,%.2f,%.3f,%.3f,%.1f,%u,%u,%.2f,%.2f,%.3f,%.3f,%.3f,%.3f]",
                       (long long)pt.ts, pt.p, pt.c1, pt.c2, pt.temp,
-                      (unsigned)pt.e, (unsigned)pt.s);
+                      (unsigned)pt.e, (unsigned)pt.s,
+                      pt.p_min, pt.p_max,
+                      pt.c1_min, pt.c1_max,
+                      pt.c2_min, pt.c2_max);
         if (!first) out += ",";
         first = false;
         out += buf;

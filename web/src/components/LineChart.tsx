@@ -13,6 +13,7 @@ export interface ChartSeries {
   label: string;
   color: string;
   get: (point: WaterPoint) => number;
+  dashed?: boolean;
 }
 
 interface LineChartProps {
@@ -104,6 +105,7 @@ export default function LineChart({
         borderColor: line.color,
         backgroundColor: `${line.color}22`,
         borderWidth: 1.6,
+        borderDash: line.dashed ? [4, 3] : undefined,
         pointRadius: 0,
         pointHoverRadius: 3,
         pointHitRadius: 12,

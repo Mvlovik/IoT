@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import LineChart from '../components/LineChart';
+import type { ChartSeries } from '../components/LineChart';
 import UsageChart from '../components/UsageChart';
 import { usePolling } from '../hooks/usePolling';
 import {
@@ -89,6 +90,50 @@ export default function WaterSection() {
   const pressurePercent = t ? Math.min(100, (t.p / pressureMax) * 100) : 0;
   const ponPercent = t?.have_settings ? Math.min(100, (t.pon / pressureMax) * 100) : 0;
   const poffPercent = t?.have_settings ? Math.min(100, (t.poff / pressureMax) * 100) : 0;
+
+  const showEnvelope = range === '24h' || range === '7d';
+
+  const pressureSeries: ChartSeries[] = showEnvelope
+    ? [
+        { label: 'среднее', color: '#4ea1ff', get: point => point[1] },
+        { label: 'мин', color: '#2f6fb3', get: point => point[7], dashed: true },
+        { label: 'макс', color: '#7fc4ff', get: point => point[8], dashed: true }
+      ]
+    : [{ label: 'Давление', color: '#4ea1ff', get: point => point[1] }];
+
+  const current1Series: ChartSeries[] = showEnvelope
+    ? [
+        { label: 'среднее', color: '#f0b429', get: point => point[2] },
+        { label: 'макс', color: '#ff8c42', get: point => point[10], dashed: true }
+      ]
+    : [{ label: 'Насос', color: '#f0b429', get: point => point[2] }];
+
+  const current2Series: ChartSeries[] = showEnvelope
+    ? [
+        { label: 'среднее', color: '#43c59e', get: point => point[3] },
+        { label: 'макс', color: '#2ee6a8', get: point => point[12], dashed: true }
+      ]
+    : [{ label: 'Полив', color: '#43c59e', get: point => point[3] }];
+
+  const envelope = useMemo(() => {
+    if (!showEnvelope || !history || history.length === 0) return null;
+    let pMin = Infinity;
+    let pMax = -Infinity;
+    let c1Max = 0;
+    let c2Max = 0;
+    for (const point of history) {
+      if (point[7] < pMin) pMin = point[7];
+      if (point[8] > pMax) pMax = point[8];
+      if (point[10] > c1Max) c1Max = point[10];
+      if (point[12] > c2Max) c2Max = point[12];
+    }
+    return {
+      pMin: Number.isFinite(pMin) ? pMin : null,
+      pMax: Number.isFinite(pMax) ? pMax : null,
+      c1Max,
+      c2Max
+    };
+  }, [history, showEnvelope]);
 
   // 5 минут (как история на ESP8266: 1500 точек по 200 мс) — живой график
   usePolling(async () => {
@@ -421,7 +466,7 @@ export default function WaterSection() {
                   unit="бар"
                   seconds={range === '5m'}
                   xScale={range === '5m' ? 'index' : 'time'}
-                  series={[{ label: 'Давление', color: '#4ea1ff', get: point => point[1] }]}
+                  series={pressureSeries}
                 />
               </div>
               <div className="chart-block">
@@ -433,7 +478,7 @@ export default function WaterSection() {
                   zeroBased
                   seconds={range === '5m'}
                   xScale={range === '5m' ? 'index' : 'time'}
-                  series={[{ label: 'Насос', color: '#f0b429', get: point => point[2] }]}
+                  series={current1Series}
                 />
               </div>
               <div className="chart-block">
@@ -445,10 +490,20 @@ export default function WaterSection() {
                   zeroBased
                   seconds={range === '5m'}
                   xScale={range === '5m' ? 'index' : 'time'}
-                  series={[{ label: 'Полив', color: '#43c59e', get: point => point[3] }]}
+                  series={current2Series}
                 />
               </div>
             </div>
+            {showEnvelope && envelope && (
+              <p className="muted small">
+                За период: давление{' '}
+                {envelope.pMin != null && envelope.pMax != null
+                  ? `${envelope.pMin.toFixed(2)}–${envelope.pMax.toFixed(2)} бар`
+                  : '—'}
+                {' · '}макс. ток: насос 1 {envelope.c1Max.toFixed(2)} A,
+                насос 2 {envelope.c2Max.toFixed(2)} A
+              </p>
+            )}
             <p className="muted small">
               точек: {history.length}
               {range === '5m' ? ' · обновление каждые 15 с' : ''}

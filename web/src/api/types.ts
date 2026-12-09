@@ -135,8 +135,14 @@ export interface WaterStateResponse {
   logs?: WaterLog[];
 }
 
-/** [ts, pressure, current1, current2, temperature, errors, status] */
-export type WaterPoint = [number, number, number, number, number, number, number];
+/**
+ * [ts, pressure, current1, current2, temperature, errors, status,
+ *  pressureMin, pressureMax, current1Min, current1Max, current2Min, current2Max]
+ */
+export type WaterPoint = [
+  number, number, number, number, number, number, number,
+  number, number, number, number, number, number
+];
 
 export interface WaterHistoryResponse {
   ok: boolean;
